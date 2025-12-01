@@ -1,0 +1,2 @@
+source C:/Git/esp32_car/.pio/build/lolin_s2_mini/gdbinit/symbols
+source C:/Git/esp32_car/.pio/build/lolin_s2_mini/gdbinit/connect

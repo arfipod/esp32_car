@@ -1,0 +1,74 @@
+# =========================================================
+# PlatformIO + ESP-IDF project .gitignore
+# =========================================================
+
+# --- PlatformIO build & cache directories ---
+.pio/
+.pioenvs/
+.piolibdeps/
+.pioinit/
+
+# --- VSCode specific ---
+.vscode/
+# (Opcional) Si quieres compartir config de VSCode con el equipo, quita esta línea
+# y añade solo settings relevantes a PlatformIO:
+# !.vscode/extensions.json
+# !.vscode/settings.json
+
+# --- ESP-IDF / CMake build outputs ---
+build/
+sdkconfig.old
+sdkconfig.defaults
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+cmake-build-debug/
+cmake-build-release/
+compile_commands.json
+
+# --- Python virtual environments (creados por PlatformIO o IDF) ---
+.venv/
+.pvenv/
+env/
+venv/
+env_espidf*/
+.pyenv/
+.pio/libdeps/
+__pycache__/
+*.pyc
+
+# --- Logs, backups, temp files ---
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+*.orig
+
+# --- OS / Editor junk ---
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+
+# --- Windows PowerShell / terminal ---
+*.ps1.log
+*.cmd.log
+
+# --- Optional: ignore custom scripts outputs ---
+output/
+dist/
+*.bin
+*.elf
+*.map
+
+# =========================================================
+# Keep these! (explicitly NOT ignored)
+# =========================================================
+!.gitignore
+!platformio.ini
+!src/
+!include/
+!lib/
+!README.md
+!pre_git_head_ref.py

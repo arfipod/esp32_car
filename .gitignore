@@ -62,6 +62,8 @@ dist/
 *.elf
 *.map
 
+print_project_content_chunks.ps1
+
 # =========================================================
 # Keep these! (explicitly NOT ignored)
 # =========================================================

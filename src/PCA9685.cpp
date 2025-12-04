@@ -65,23 +65,30 @@ esp_err_t PCA9685::init(float freq_hz)
     // Sleep to change prescaler
     err = write8(MODE1, 0x10); // Sleep
     if (err != ESP_OK)
+    {
         return err;
+    }
 
     err = write8(PRE_SCALE, prescale);
     if (err != ESP_OK)
+    {
         return err;
-
+    }
     // Wake + auto-increment
     err = write8(MODE1, 0xA0); // Restart + Auto-Increment
     if (err != ESP_OK)
+    {
         return err;
-
+    }
     err = write8(MODE2, 0x04); // Totem-pole outputs
     if (err != ESP_OK)
+    {
         return err;
-
+    }
     vTaskDelay(pdMS_TO_TICKS(10));
-    return ESP_OK;
+    {
+        return ESP_OK;
+    }
 }
 
 esp_err_t PCA9685::setPWM(uint8_t channel, uint16_t on, uint16_t off)
@@ -116,7 +123,10 @@ esp_err_t PCA9685::setPulseUS(uint8_t channel, float microseconds)
     float tick_length_us = 1000000.0f / (50.0f * 4096.0f);
     uint16_t ticks = static_cast<uint16_t>(microseconds / tick_length_us + 0.5f);
     if (ticks > 4095)
+    {
         ticks = 4095;
+    }
 
-    return setPWM(channel, 0, ticks);
+    esp_err_t result = setPWM(channel, 0, ticks);
+    return result;
 }

@@ -5,7 +5,7 @@
 #include "esp_err.h"
 
 #include "PCA9685.hpp"
-#include "Motor360.hpp"
+#include "Servo360.hpp"
 #include "TankDrive.hpp"
 
 static const char *TAG = "MAIN";
@@ -34,8 +34,8 @@ extern "C" void app_main(void)
                                        0, 0, 0));
 
     // 1) Initialize the PCA9685
-    PCA9685 pca(I2C_PORT, 0x40);
-    esp_err_t err = pca.init(50.0f); // 50 Hz for servos
+    PCA9685 pca9685(I2C_PORT, 0x40);
+    esp_err_t err = pca9685.init(50.0f); // 50 Hz for servos
 
     if (err != ESP_OK)
     {
@@ -48,10 +48,10 @@ extern "C" void app_main(void)
         }
     }
 
-    Motor360 fl(&pca, 0, 1500.0f, 400.0f, +1.0f); // front-left  normal
-    Motor360 fr(&pca, 1, 1500.0f, 400.0f, -1.0f); // front-right reversed
-    Motor360 rl(&pca, 2, 1500.0f, 400.0f, +1.0f); // rear-left   normal
-    Motor360 rr(&pca, 3, 1500.0f, 400.0f, -1.0f); // rear-right  reversed
+    Servo360 fl(&pca9685, 0, 1500.0f, 500.0f, +1.0f); // front-left  normal
+    Servo360 fr(&pca9685, 1, 1500.0f, 500.0f, -1.0f); // front-right reversed
+    Servo360 rl(&pca9685, 2, 1500.0f, 500.0f, +1.0f); // rear-left   normal
+    Servo360 rr(&pca9685, 3, 1500.0f, 500.0f, -1.0f); // rear-right  reversed
 
     TankDrive drive(&fl, &fr, &rl, &rr);
 

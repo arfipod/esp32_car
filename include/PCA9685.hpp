@@ -1,4 +1,5 @@
 #pragma once
+
 #include "driver/i2c.h"
 #include "esp_err.h"
 #include <cstdint>
@@ -20,6 +21,7 @@ public:
 private:
     i2c_port_t i2c_port;
     uint8_t i2c_addr;
+    float current_freq_hz{50.0f};
 
     esp_err_t write8(uint8_t reg, uint8_t val);
     uint8_t calcPrescale(float freq_hz);

@@ -74,3 +74,4 @@ print_project_content_chunks.ps1
 !lib/
 !README.md
 !pre_git_head_ref.py
+.pio/build/project.checksum

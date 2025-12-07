@@ -116,35 +116,42 @@ static const char HTML_PAGE[] =
 
     <div class="joystick-row">
       <div class="stick">
-        <div class="label">Desplazamiento</div>
+        <div class="label">Drive</div>
         <div class="joystick" id="driveArea">
           <div class="knob" id="driveKnob"></div>
         </div>
         <div class="value" id="driveVal">0.00</div>
-        <div class="hint-small">Arrastra arriba/abajo para avanzar o retroceder</div>
+        <div class="hint-small">Drag up/down to drive forward or backward</div>
       </div>
       <div class="stick">
-        <div class="label">Giro</div>
+        <div class="label">Turn</div>
         <div class="joystick" id="turnArea">
           <div class="knob" id="turnKnob"></div>
         </div>
         <div class="value" id="turnVal">0.00</div>
-        <div class="hint-small">Arrastra izquierda/derecha para girar</div>
+        <div class="hint-small">Drag left/right to steer</div>
       </div>
     </div>
 
     <div class="hint">
-      Cada "stick" vuelve al centro al soltarlo, imitando el control de un tanque. Zonas muertas evitan movimientos muy pequeños.
+      Each stick recenters when released, just like a tank controller. A dead zone prevents tiny unintended movements.
+    </div>
+
+    <div class="hint" id="controllerStatus">Gamepad not connected</div>
+
+    <div class="link-calib">
+      <button id="connectController" type="button">Connect Bluetooth controller</button>
     </div>
 
     <div class="link-calib">
-      <a href="/calib">Ir a la página de calibración</a>
+      <a href="/calib">Go to the calibration page</a>
     </div>
   </div>
 
 <script>
 (function() {
   const DEAD_ZONE = 0.08; // Normalized dead zone (8%)
+  const SEND_INTERVAL_MS = 80;
 
   const driveArea = document.getElementById('driveArea');
   const turnArea  = document.getElementById('turnArea');
@@ -152,9 +159,16 @@ static const char HTML_PAGE[] =
   const turnKnob  = document.getElementById('turnKnob');
   const driveVal  = document.getElementById('driveVal');
   const turnVal   = document.getElementById('turnVal');
+  const controllerStatus = document.getElementById('controllerStatus');
+  const connectControllerBtn = document.getElementById('connectController');
 
   let forward = 0;
   let turn = 0;
+  let lastSentForward = 0;
+  let lastSentTurn = 0;
+  let lastSentAt = 0;
+  let activeGamepad = null;
+  let gamepadLoopHandle = null;
 
   function sendCommand() {
     const url = `/drive?f=${forward.toFixed(3)}&t=${turn.toFixed(3)}`;
@@ -165,9 +179,25 @@ static const char HTML_PAGE[] =
     return Math.abs(v) < DEAD_ZONE ? 0 : v;
   }
 
+  function sendCommandThrottled(forceSend = false) {
+    const now = performance.now();
+    const changed = Math.abs(forward - lastSentForward) > 0.01 || Math.abs(turn - lastSentTurn) > 0.01;
+    if (forceSend || (changed && now - lastSentAt >= SEND_INTERVAL_MS)) {
+      lastSentForward = forward;
+      lastSentTurn = turn;
+      lastSentAt = now;
+      sendCommand();
+    }
+  }
+
   function updateLabels() {
     driveVal.textContent = forward.toFixed(2);
     turnVal.textContent = turn.toFixed(2);
+  }
+
+  function setControllerStatus(text, isConnected) {
+    controllerStatus.textContent = text;
+    controllerStatus.style.color = isConnected ? '#4caf50' : '#aaa';
   }
 
   function setupJoystick(area, knob, axis, onChange) {
@@ -227,13 +257,81 @@ static const char HTML_PAGE[] =
   setupJoystick(driveArea, driveKnob, 'vertical', (val) => {
     forward = val;
     updateLabels();
-    sendCommand();
+    sendCommandThrottled(true);
   });
 
   setupJoystick(turnArea, turnKnob, 'horizontal', (val) => {
     turn = val;
     updateLabels();
-    sendCommand();
+    sendCommandThrottled(true);
+  });
+
+  function pickGamepad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (let i = 0; i < pads.length; i++) {
+      const gp = pads[i];
+      if (gp && gp.connected) {
+        activeGamepad = gp.index;
+        setControllerStatus(`Controller connected: ${gp.id}`, true);
+        return gp;
+      }
+    }
+    activeGamepad = null;
+    return null;
+  }
+
+  function handleGamepadInput() {
+    if (!navigator.getGamepads) {
+      setControllerStatus('Gamepad not supported in this browser', false);
+      gamepadLoopHandle = null;
+      return;
+    }
+
+    const pads = navigator.getGamepads();
+    const gp = activeGamepad !== null ? pads[activeGamepad] : null;
+    const current = gp || pickGamepad();
+
+    if (current) {
+      const forwardAxis = current.axes[1] || 0; // left stick vertical
+      const turnAxis = (current.axes.length >= 3 ? current.axes[2] : current.axes[0] || 0); // right stick horizontal fallback left stick
+
+      forward = applyDeadZone(-forwardAxis);
+      turn = applyDeadZone(turnAxis);
+      updateLabels();
+      sendCommandThrottled();
+      setControllerStatus(`Controller connected: ${current.id}`, true);
+    } else {
+      setControllerStatus('Waiting for controller... Press a button then click connect.', false);
+    }
+
+    gamepadLoopHandle = requestAnimationFrame(handleGamepadInput);
+  }
+
+  function ensureGamepadLoop() {
+    if (gamepadLoopHandle === null) {
+      gamepadLoopHandle = requestAnimationFrame(handleGamepadInput);
+    }
+  }
+
+  window.addEventListener('gamepadconnected', (ev) => {
+    activeGamepad = ev.gamepad.index;
+    setControllerStatus(`Controller connected: ${ev.gamepad.id}`, true);
+    updateLabels();
+    ensureGamepadLoop();
+  });
+
+  window.addEventListener('gamepaddisconnected', () => {
+    activeGamepad = null;
+    setControllerStatus('Gamepad not connected', false);
+  });
+
+  connectControllerBtn.addEventListener('click', () => {
+    if (!navigator.getGamepads) {
+      setControllerStatus('Gamepad not supported in this browser', false);
+      return;
+    }
+    setControllerStatus('Waiting for controller... Press a button then click connect.', false);
+    ensureGamepadLoop();
   });
 })();
 </script>

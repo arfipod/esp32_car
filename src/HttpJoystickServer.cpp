@@ -170,6 +170,12 @@ static const char HTML_PAGE[] =
   let activeGamepad = null;
   let gamepadLoopHandle = null;
 
+  function clampAbs(v, maxAbs) {
+    if (v > maxAbs) return maxAbs;
+    if (v < -maxAbs) return -maxAbs;
+    return v;
+  }
+
   function sendCommand() {
     const url = `/drive?f=${forward.toFixed(3)}&t=${turn.toFixed(3)}`;
     fetch(url).catch(e => console.error(e));
@@ -193,6 +199,7 @@ static const char HTML_PAGE[] =
   function updateLabels() {
     driveVal.textContent = forward.toFixed(2);
     turnVal.textContent = turn.toFixed(2);
+    updateKnobPositions();
   }
 
   function setControllerStatus(text, isConnected) {
@@ -200,14 +207,22 @@ static const char HTML_PAGE[] =
     controllerStatus.style.color = isConnected ? '#4caf50' : '#aaa';
   }
 
+  function updateKnobPositions() {
+    const driveRect = driveArea.getBoundingClientRect();
+    const turnRect = turnArea.getBoundingClientRect();
+
+    const driveHalfH = driveRect.height / 2;
+    const turnHalfW = turnRect.width / 2;
+
+    const driveOffset = clampAbs(-forward * driveHalfH, driveHalfH);
+    const turnOffset = clampAbs(turn * turnHalfW, turnHalfW);
+
+    driveKnob.style.transform = `translate(calc(-50% + 0px), calc(-50% + ${driveOffset}px))`;
+    turnKnob.style.transform = `translate(calc(-50% + ${turnOffset}px), calc(-50% + 0px))`;
+  }
+
   function setupJoystick(area, knob, axis, onChange) {
     let active = false;
-
-    function clamp(v, maxAbs) {
-      if (v > maxAbs) return maxAbs;
-      if (v < -maxAbs) return -maxAbs;
-      return v;
-    }
 
     function handleMove(ev) {
       if (!active) return;
@@ -218,17 +233,17 @@ static const char HTML_PAGE[] =
       let x = ev.clientX - rect.left - halfW;
       let y = ev.clientY - rect.top - halfH;
 
-      x = clamp(x, halfW);
-      y = clamp(y, halfH);
+      x = clampAbs(x, halfW);
+      y = clampAbs(y, halfH);
 
       let norm = 0;
       if (axis === 'vertical') {
         norm = -y / halfH; // up is positive
-        y = clamp(y, halfH);
+        y = clampAbs(y, halfH);
         knob.style.transform = `translate(calc(-50% + ${0}px), calc(-50% + ${y}px))`;
       } else {
         norm = x / halfW; // right is positive
-        x = clamp(x, halfW);
+        x = clampAbs(x, halfW);
         knob.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${0}px))`;
       }
 

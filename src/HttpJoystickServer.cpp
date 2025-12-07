@@ -11,14 +11,14 @@
 
 static const char *TAG_HTTP = "HttpJoystick";
 
-// Main page: forward / turn sliders
+// Main page: dual joystick (turn + drive) similar to tank controls
 static const char HTML_PAGE[] =
     R"rawliteral(
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>ESP32 Car Joystick</title>
+  <title>ESP32 Tank Joystick</title>
   <style>
     body {
       font-family: sans-serif;
@@ -36,21 +36,53 @@ static const char HTML_PAGE[] =
       padding: 16px 24px;
       border-radius: 12px;
       box-shadow: 0 0 12px rgba(0,0,0,0.5);
-      max-width: 360px;
+      max-width: 560px;
       width: 100%;
     }
     h1 {
       font-size: 1.2rem;
-      margin-bottom: 8px;
+      margin-bottom: 12px;
       text-align: center;
     }
-    label {
-      display: block;
-      margin-top: 16px;
-      margin-bottom: 4px;
+    .joystick-row {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
     }
-    input[type=range] {
-      width: 100%;
+    .stick {
+      flex: 1 1 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .label {
+      font-weight: bold;
+      font-size: 0.95rem;
+    }
+    .joystick {
+      width: 200px;
+      height: 200px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #1d1d1d, #1a1a1a);
+      border: 1px solid #444;
+      position: relative;
+      touch-action: none;
+      box-shadow: inset 0 0 8px rgba(0,0,0,0.5);
+    }
+    .knob {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #666, #333);
+      border: 1px solid #888;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 10px rgba(0,0,0,0.6);
+      transition: transform 0.08s ease-out;
     }
     .value {
       font-family: monospace;
@@ -58,8 +90,15 @@ static const char HTML_PAGE[] =
     }
     .hint {
       margin-top: 12px;
-      font-size: 0.75rem;
+      font-size: 0.8rem;
       color: #aaa;
+      text-align: center;
+    }
+    .hint-small {
+      font-size: 0.75rem;
+      color: #888;
+      text-align: center;
+      min-height: 1em;
     }
     .link-calib {
       margin-top: 16px;
@@ -73,80 +112,129 @@ static const char HTML_PAGE[] =
 </head>
 <body>
   <div class="container">
-    <h1>ESP32 Car Joystick</h1>
+    <h1>ESP32 Tank Joystick</h1>
 
-    <label for="forward">Forward / Backward</label>
-    <input type="range" id="forward" min="-100" max="100" value="0" />
-    <div class="value" id="forwardVal">0.00</div>
-
-    <label for="turn">Turn Left / Right</label>
-    <input type="range" id="turn" min="-100" max="100" value="0" />
-    <div class="value" id="turnVal">0.00</div>
+    <div class="joystick-row">
+      <div class="stick">
+        <div class="label">Desplazamiento</div>
+        <div class="joystick" id="driveArea">
+          <div class="knob" id="driveKnob"></div>
+        </div>
+        <div class="value" id="driveVal">0.00</div>
+        <div class="hint-small">Arrastra arriba/abajo para avanzar o retroceder</div>
+      </div>
+      <div class="stick">
+        <div class="label">Giro</div>
+        <div class="joystick" id="turnArea">
+          <div class="knob" id="turnKnob"></div>
+        </div>
+        <div class="value" id="turnVal">0.00</div>
+        <div class="hint-small">Arrastra izquierda/derecha para girar</div>
+      </div>
+    </div>
 
     <div class="hint">
-      Drag sliders to drive. Release to center. Dead zone avoids tiny movements.
+      Cada "stick" vuelve al centro al soltarlo, imitando el control de un tanque. Zonas muertas evitan movimientos muy pequeños.
     </div>
 
     <div class="link-calib">
-      <a href="/calib">Go to calibration page</a>
+      <a href="/calib">Ir a la página de calibración</a>
     </div>
   </div>
 
 <script>
 (function() {
-  const DEAD_ZONE = 5;
-  const MAX_VAL   = 100;
+  const DEAD_ZONE = 0.08; // Normalized dead zone (8%)
 
-  const fSlider = document.getElementById('forward');
-  const tSlider = document.getElementById('turn');
-  const fVal    = document.getElementById('forwardVal');
-  const tVal    = document.getElementById('turnVal');
+  const driveArea = document.getElementById('driveArea');
+  const turnArea  = document.getElementById('turnArea');
+  const driveKnob = document.getElementById('driveKnob');
+  const turnKnob  = document.getElementById('turnKnob');
+  const driveVal  = document.getElementById('driveVal');
+  const turnVal   = document.getElementById('turnVal');
 
-  function applyDeadZone(raw) {
-    if (Math.abs(raw) < DEAD_ZONE) return 0;
-    return raw;
-  }
+  let forward = 0;
+  let turn = 0;
 
-  function toNormalized(raw) {
-    // raw in [-100, 100] -> [-1, 1]
-    return raw / MAX_VAL;
-  }
-
-  function sendCommand(forwardNorm, turnNorm) {
-    const url = `/drive?f=${forwardNorm.toFixed(3)}&t=${turnNorm.toFixed(3)}`;
+  function sendCommand() {
+    const url = `/drive?f=${forward.toFixed(3)}&t=${turn.toFixed(3)}`;
     fetch(url).catch(e => console.error(e));
   }
 
-  function updateAndSend() {
-    let fRaw = parseInt(fSlider.value, 10);
-    let tRaw = parseInt(tSlider.value, 10);
-
-    fRaw = applyDeadZone(fRaw);
-    tRaw = applyDeadZone(tRaw);
-
-    const fNorm = toNormalized(fRaw);
-    const tNorm = toNormalized(tRaw);
-
-    fVal.textContent = fNorm.toFixed(2);
-    tVal.textContent = tNorm.toFixed(2);
-
-    sendCommand(fNorm, tNorm);
+  function applyDeadZone(v) {
+    return Math.abs(v) < DEAD_ZONE ? 0 : v;
   }
 
-  function attachElastic(slider) {
-    ['mouseup', 'touchend', 'touchcancel', 'mouseleave'].forEach(ev => {
-      slider.addEventListener(ev, () => {
-        slider.value = "0";
-        updateAndSend();
-      });
+  function updateLabels() {
+    driveVal.textContent = forward.toFixed(2);
+    turnVal.textContent = turn.toFixed(2);
+  }
+
+  function setupJoystick(area, knob, axis, onChange) {
+    let active = false;
+
+    function clamp(v, maxAbs) {
+      if (v > maxAbs) return maxAbs;
+      if (v < -maxAbs) return -maxAbs;
+      return v;
+    }
+
+    function handleMove(ev) {
+      if (!active) return;
+      const rect = area.getBoundingClientRect();
+      const halfW = rect.width / 2;
+      const halfH = rect.height / 2;
+
+      let x = ev.clientX - rect.left - halfW;
+      let y = ev.clientY - rect.top - halfH;
+
+      x = clamp(x, halfW);
+      y = clamp(y, halfH);
+
+      let norm = 0;
+      if (axis === 'vertical') {
+        norm = -y / halfH; // up is positive
+        y = clamp(y, halfH);
+        knob.style.transform = `translate(calc(-50% + ${0}px), calc(-50% + ${y}px))`;
+      } else {
+        norm = x / halfW; // right is positive
+        x = clamp(x, halfW);
+        knob.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${0}px))`;
+      }
+
+      norm = applyDeadZone(norm);
+      onChange(norm);
+    }
+
+    function reset() {
+      active = false;
+      knob.style.transform = 'translate(-50%, -50%)';
+      onChange(0);
+    }
+
+    area.addEventListener('pointerdown', (ev) => {
+      active = true;
+      area.setPointerCapture(ev.pointerId);
+      handleMove(ev);
     });
+
+    area.addEventListener('pointermove', handleMove);
+    area.addEventListener('pointerup', reset);
+    area.addEventListener('pointercancel', reset);
+    area.addEventListener('pointerleave', reset);
   }
 
-  fSlider.addEventListener('input', updateAndSend);
-  tSlider.addEventListener('input', updateAndSend);
+  setupJoystick(driveArea, driveKnob, 'vertical', (val) => {
+    forward = val;
+    updateLabels();
+    sendCommand();
+  });
 
-  attachElastic(fSlider);
-  attachElastic(tSlider);
+  setupJoystick(turnArea, turnKnob, 'horizontal', (val) => {
+    turn = val;
+    updateLabels();
+    sendCommand();
+  });
 })();
 </script>
 </body>

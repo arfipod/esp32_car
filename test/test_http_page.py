@@ -27,3 +27,12 @@ def test_gamepad_control_logic_mentions_axes():
     assert "turnAxis" in CONTENT
     assert "applyDeadZone" in CONTENT
     assert "handleGamepadInput" in CONTENT
+
+
+def test_knob_positions_reflect_current_values():
+    # UI updates should move the knob elements based on the latest forward/turn values.
+    assert "updateKnobPositions" in CONTENT
+    assert "driveKnob.style.transform" in CONTENT
+    assert "turnKnob.style.transform" in CONTENT
+    assert "driveOffset" in CONTENT
+    assert "turnOffset" in CONTENT

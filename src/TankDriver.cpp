@@ -1,5 +1,8 @@
 #include "TankDriver.hpp"
 
+#include <array>
+#include <algorithm>
+
 TankDriver::TankDriver(Servo360 &fl, Servo360 &fr,
                        Servo360 &rl, Servo360 &rr)
     : mFL(fl), mFR(fr), mRL(rl), mRR(rr)
@@ -8,11 +11,7 @@ TankDriver::TankDriver(Servo360 &fl, Servo360 &fr,
 
 float TankDriver::clamp(float x)
 {
-    if (x < -1.0f)
-        return -1.0f;
-    if (x > 1.0f)
-        return 1.0f;
-    return x;
+    return std::clamp(x, -1.0f, 1.0f);
 }
 
 esp_err_t TankDriver::move(float forward, float turn)
@@ -32,10 +31,15 @@ esp_err_t TankDriver::move(float forward, float turn)
         }
     };
 
-    apply(mFL, left);
-    apply(mRL, left);
-    apply(mFR, right);
-    apply(mRR, right);
+    for (Servo360 *servo : std::array<Servo360 *, 2>{&mFL, &mRL})
+    {
+        apply(*servo, left);
+    }
+
+    for (Servo360 *servo : std::array<Servo360 *, 2>{&mFR, &mRR})
+    {
+        apply(*servo, right);
+    }
 
     return status;
 }

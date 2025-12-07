@@ -4,6 +4,26 @@
 
 static const char *TAG_DRIVE = "DriveControl";
 
+namespace
+{
+const char *origin_to_string(DriveOrigin origin)
+{
+    switch (origin)
+    {
+    case DriveOrigin::Joystick:
+        return "Joystick";
+    case DriveOrigin::MissionPlanner:
+        return "MissionPlanner";
+    case DriveOrigin::Safety:
+        return "Safety";
+    case DriveOrigin::TestPattern:
+        return "TestPattern";
+    default:
+        return "Unknown";
+    }
+}
+} // namespace
+
 DriveControl &DriveControl::instance()
 {
     static DriveControl inst;
@@ -88,29 +108,9 @@ void DriveControl::task_entry(void *arg)
                 continue;
             }
 
-            const char *origin_str = "Unknown";
-            switch (cmd.origin)
-            {
-            case DriveOrigin::Joystick:
-                origin_str = "Joystick";
-                break;
-            case DriveOrigin::MissionPlanner:
-                origin_str = "MissionPlanner";
-                break;
-            case DriveOrigin::Safety:
-                origin_str = "Safety";
-                break;
-            case DriveOrigin::TestPattern:
-                origin_str = "TestPattern";
-                break;
-            default:
-                origin_str = "Unknown";
-                break;
-            }
-
             ESP_LOGI(TAG_DRIVE,
                      "Cmd from %s: forward=%.2f, turn=%.2f",
-                     origin_str, cmd.forward, cmd.turn);
+                     origin_to_string(cmd.origin), cmd.forward, cmd.turn);
 
             esp_err_t err = self->m_driver->move(cmd.forward, cmd.turn);
             if (err != ESP_OK)

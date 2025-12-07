@@ -84,6 +84,7 @@ dist/
 
 # Project-specific helper script output
 print_project_content_chunks.ps1
+*.gcode
 
 # =========================================================
 # Files to keep (tracked by default, just listed for clarity)
